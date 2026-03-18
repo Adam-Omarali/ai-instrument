@@ -1,0 +1,135 @@
+import socket
+import json
+import threading
+from .browser import list_instruments, list_plugins, find_plugin
+from .debug import inspect_browser
+
+
+class CommandServer:
+    def __init__(self, script, port):
+        self._script = script
+        self._port = port
+        self._running = False
+        self._sock = None
+
+    def run(self):
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind(("localhost", self._port))
+        self._sock.listen(5)
+        self._running = True
+
+        while self._running:
+            try:
+                conn, _ = self._sock.accept()
+                threading.Thread(target=self._handle_client, args=(conn,), daemon=True).start()
+            except Exception:
+                break
+
+    def stop(self):
+        self._running = False
+        if self._sock:
+            self._sock.close()
+
+    def _handle_client(self, conn):
+        try:
+            buffer = b""
+            while True:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                buffer += chunk
+                try:
+                    command = json.loads(buffer.decode("utf-8"))
+                    response = self._dispatch(command)
+                    conn.sendall(json.dumps(response).encode("utf-8"))
+                    break
+                except json.JSONDecodeError:
+                    continue
+        except Exception as e:
+            conn.sendall(json.dumps({"status": "error", "message": str(e)}).encode("utf-8"))
+        finally:
+            conn.close()
+
+    def _dispatch(self, command):
+        cmd_type = command.get("type")
+        params = command.get("params", {})
+
+        handlers = {
+            "list_instruments": lambda _: self._list_instruments(),
+            "list_plugins": lambda _: self._list_plugins(),
+            "load_plugin": self._load_plugin,
+            "inspect_browser": lambda _: self._inspect_browser(),
+            "create_midi_track": lambda p: self._create_track(p, is_midi=True),
+            "create_audio_track": lambda p: self._create_track(p, is_midi=False),
+        }
+
+        handler = handlers.get(cmd_type)
+        if not handler:
+            return {"status": "error", "message": "Unknown command: %s" % cmd_type}
+
+        try:
+            return handler(params)
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+
+    def _inspect_browser(self):
+        browser = self._script.application().browser
+        data = inspect_browser(browser)
+        return {"status": "success", "result": data}
+
+    def _list_instruments(self):
+        browser = self._script.application().browser
+        instruments = list_instruments(browser)
+        return {"status": "success", "result": {"instruments": instruments}}
+
+    def _list_plugins(self):
+        browser = self._script.application().browser
+        plugins = list_plugins(browser)
+        return {"status": "success", "result": {"plugins": plugins}}
+
+    def _load_plugin(self, params):
+        query = params.get("query", "")
+        if not query:
+            return {"status": "error", "message": "Missing 'query' parameter"}
+        browser = self._script.application().browser
+        item, path = find_plugin(browser, query)
+        if item is None:
+            return {"status": "error", "message": "No plugin found matching '%s'" % query}
+
+        # Schedule on main thread — browser.load_item and song mutations crash from bg threads
+        def do_load():
+            song = self._script.song()
+            song.create_midi_track(-1)
+            browser.load_item(item)
+            tracks = song.tracks
+            track = tracks[-1]
+            return {
+                "plugin": item.name,
+                "path": path,
+                "uri": item.uri,
+                "track_index": list(tracks).index(track),
+                "track_name": track.name,
+            }
+
+        result, error = self._script.schedule(do_load)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
+
+    def _create_track(self, params, is_midi=True):
+        def do_create():
+            song = self._script.song()
+            index = params.get("index", -1)
+            if is_midi:
+                song.create_midi_track(index)
+            else:
+                song.create_audio_track(index)
+            tracks = song.tracks
+            track = tracks[index] if index >= 0 else tracks[-1]
+            return {"index": list(tracks).index(track), "name": track.name}
+
+        result, error = self._script.schedule(do_create)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
