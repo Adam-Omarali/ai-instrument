@@ -1,8 +1,7 @@
 import socket
 import json
 import threading
-from .browser import list_instruments, list_plugins, find_plugin
-from .debug import inspect_browser
+from .browser import list_instruments, list_plugins, find_plugin, browse_path, inspect_device
 
 
 class CommandServer:
@@ -59,7 +58,8 @@ class CommandServer:
             "list_instruments": lambda _: self._list_instruments(),
             "list_plugins": lambda _: self._list_plugins(),
             "load_plugin": self._load_plugin,
-            "inspect_browser": lambda _: self._inspect_browser(),
+            "browse_path": self._browse_path,
+            "inspect_device": self._inspect_device,
             "create_midi_track": lambda p: self._create_track(p, is_midi=True),
             "create_audio_track": lambda p: self._create_track(p, is_midi=False),
         }
@@ -73,10 +73,24 @@ class CommandServer:
         except Exception as e:
             return {"status": "error", "message": str(e)}
 
-    def _inspect_browser(self):
+    def _browse_path(self, params):
+        path = params.get("path", "")
+        if not path:
+            return {"status": "error", "message": "Missing 'path' parameter"}
         browser = self._script.application().browser
-        data = inspect_browser(browser)
-        return {"status": "success", "result": data}
+        result = browse_path(browser, path)
+        if "error" in result:
+            return {"status": "error", "message": result["error"]}
+        return {"status": "success", "result": result}
+
+    def _inspect_device(self, params):
+        track_index = params.get("track_index", 0)
+        device_index = params.get("device_index", 0)
+        song = self._script.song()
+        result = inspect_device(song, track_index, device_index)
+        if "error" in result:
+            return {"status": "error", "message": result["error"]}
+        return {"status": "success", "result": result}
 
     def _list_instruments(self):
         browser = self._script.application().browser

@@ -1,0 +1,26 @@
+{
+  "plugin_name": "omnisphere",
+  "display_name": "Omnisphere",
+  "type": "search",
+  "window": {
+    "title_substring": "Omnisphere",
+    "max_width": 1500
+  },
+  "search": {
+    "search_text": "Search",
+    "results_offset_y": 50,
+    "wait_after_type": 1.0
+  },
+  "verification": {
+    "region_height": 250,
+    "exclude_labels": [
+      "omnisphere", "omnisphene", "omni",
+      "patch browser", "power synth", "spectrasonics",
+      "utility", "multi", "system",
+      "attributes", "sound match",
+      "category", "type", "genre", "author",
+      "directory", "default multi", "default patch",
+      "all", "arp", "search"
+    ]
+  }
+}

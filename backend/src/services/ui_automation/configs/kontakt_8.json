@@ -1,0 +1,22 @@
+{
+  "plugin_name": "kontakt_8",
+  "display_name": "Kontakt 8",
+  "type": "search",
+  "window": {
+    "title_substring": "Kontakt 8",
+    "max_width": 1400
+  },
+  "search": {
+    "search_text": "Search",
+    "results_offset_y": 50,
+    "wait_after_type": 1.5
+  },
+  "verification": {
+    "region_height": 150,
+    "exclude_labels": [
+      "kontakt", "kontakt player", "player",
+      "tools", "instruments", "combined",
+      "loops", "one-shots", "leap"
+    ]
+  }
+}

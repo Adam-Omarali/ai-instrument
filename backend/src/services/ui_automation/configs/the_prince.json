@@ -1,0 +1,20 @@
+{
+  "plugin_name": "the_prince",
+  "display_name": "The Prince",
+  "type": "category_browse",
+  "window": {
+    "title_substring": "The Prince",
+    "max_width": 1400
+  },
+  "categories": ["pads", "brass", "plucks", "keys", "organs", "leads"],
+  "navigation": {
+    "prev_arrow": { "x": 553, "y": 69 },
+    "next_arrow": { "x": 583, "y": 69 },
+    "wait_between_clicks": 0.5
+  },
+  "preset_name_region": { "x": 78, "y": 57, "w": 400, "h": 30 },
+  "verification": {
+    "region_height": 80,
+    "exclude_labels": ["the prince", "prince", "the pf", "ince", "nge"]
+  }
+}

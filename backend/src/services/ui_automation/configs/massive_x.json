@@ -1,0 +1,24 @@
+{
+  "plugin_name": "massive_x",
+  "display_name": "Massive X",
+  "type": "search",
+  "window": {
+    "title_substring": "Massive X",
+    "max_width": 1400
+  },
+  "search": {
+    "fallback_tab": "Presets",
+    "search_text": "Search",
+    "results_offset_y": 50,
+    "wait_after_type": 1.0
+  },
+  "verification": {
+    "region_height": 60,
+    "exclude_labels": [
+      "massive x", "massivex", "massivex y",
+      "play", "edit", "browse", "browsel",
+      "presets", "plug", "osc", "drones",
+      "a y", "at e", "y", "• • •", "• ••"
+    ]
+  }
+}

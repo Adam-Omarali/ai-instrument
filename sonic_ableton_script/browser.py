@@ -52,6 +52,85 @@ def find_plugin(browser, query):
     return None, None
 
 
+def browse_path(browser, path):
+    """
+    Walk a dot-separated path into the browser tree.
+    e.g. "plugins.AUv2.Native Instruments.Massive X"
+    Returns children at that path.
+    """
+    parts = path.split(".")
+    current = getattr(browser, parts[0], None)
+    if current is None:
+        return {"error": "No browser property '%s'" % parts[0]}
+
+    for part in parts[1:]:
+        found = False
+        if hasattr(current, "children"):
+            for child in current.children:
+                if child.name == part:
+                    current = child
+                    found = True
+                    break
+        if not found:
+            return {"error": "Could not find '%s' in path" % part}
+
+    result = {
+        "name": current.name,
+        "uri": current.uri,
+        "is_folder": current.is_folder,
+        "is_loadable": current.is_loadable,
+    }
+    if hasattr(current, "children"):
+        children = list(current.children)
+        result["children_count"] = len(children)
+        result["children"] = []
+        for c in children:
+            entry = {
+                "name": c.name,
+                "uri": c.uri,
+                "is_folder": c.is_folder,
+                "is_loadable": c.is_loadable,
+            }
+            if c.is_folder and hasattr(c, "children"):
+                entry["children_count"] = len(list(c.children))
+            result["children"].append(entry)
+    return result
+
+
+def inspect_device(song, track_index, device_index):
+    """Inspect a device on a track — returns parameters, name, class."""
+    tracks = song.tracks
+    if track_index < 0 or track_index >= len(tracks):
+        return {"error": "Track index %d out of range" % track_index}
+    track = tracks[track_index]
+    devices = track.devices
+    if device_index < 0 or device_index >= len(devices):
+        return {"error": "Device index %d out of range" % device_index}
+    device = devices[device_index]
+
+    params = []
+    for p in device.parameters:
+        params.append({
+            "name": p.name,
+            "value": p.value,
+            "min": p.min,
+            "max": p.max,
+        })
+
+    result = {
+        "name": device.name,
+        "class_name": device.class_name,
+        "parameter_count": len(params),
+        "parameters": params[:50],  # cap at 50 to avoid huge responses
+    }
+
+    # Check for presets property
+    if hasattr(device, "presets"):
+        result["presets"] = list(device.presets)
+
+    return result
+
+
 def load_plugin(browser, song, query):
     """
     Find a plugin by name and load it onto a new MIDI track.
