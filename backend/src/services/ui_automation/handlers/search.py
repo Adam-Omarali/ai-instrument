@@ -23,6 +23,9 @@ class SearchPluginUI(PluginUIAutomator):
         search = config.get("search", {})
         self._search_text = search.get("search_text", "Search")
         self._fallback_tab = search.get("fallback_tab")
+        self._pre_click_tab = search.get("pre_click_tab")
+        self._search_click_offset_x = search.get("search_click_offset_x", 0)
+        self._search_click_offset_y = search.get("search_click_offset_y", 0)
         self._results_offset_y = search.get("results_offset_y", 50)
         self._wait_after_type = search.get("wait_after_type", 1.0)
 
@@ -40,20 +43,35 @@ class SearchPluginUI(PluginUIAutomator):
     def load_preset(self, preset_name: str) -> bool:
         wx, wy, ww, wh = self.find_plugin_window()
 
-        # Find search field via OCR
+        # Click a pre-determined location if needed (e.g. Explore sidebar for Analog Lab)
+        pre_click = self._config.get("search", {}).get("pre_click_offset")
+        if pre_click:
+            screen.click(wx + pre_click[0], wy + pre_click[1])
+            time.sleep(1.0)
+        elif self._pre_click_tab:
+            self.click_text(self._pre_click_tab)
+            time.sleep(1.0)
+
+        # Detect and dismiss popups (e.g. Analog Lab "Start Page" dialog)
+        self._dismiss_popup()
+
+        # Find search field via OCR (retry once if not found)
         search_bbox = self.find_text_in_window(self._search_text)
-        if search_bbox is None and self._fallback_tab:
-            self.click_text(self._fallback_tab)
-            time.sleep(0.5)
+        if search_bbox is None:
+            if self._fallback_tab:
+                self.click_text(self._fallback_tab)
+            time.sleep(1.0)
             search_bbox = self.find_text_in_window(self._search_text)
 
         if search_bbox is None:
             # Last resort: click near top-left of window
             search_bbox = (wx + 100, wy + 160, 60, 15)
 
-        # Click search field
+        # Click search field (with optional offset from anchor)
         sx, sy, sw, sh = search_bbox
-        screen.click(sx + sw // 2, sy + sh // 2)
+        click_x = sx + sw // 2 + self._search_click_offset_x
+        click_y = sy + sh // 2 + self._search_click_offset_y
+        screen.click(click_x, click_y)
         time.sleep(0.3)
 
         # Clear and type

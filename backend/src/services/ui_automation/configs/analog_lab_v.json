@@ -1,0 +1,25 @@
+{
+  "plugin_name": "analog_lab_v",
+  "display_name": "Analog Lab V",
+  "type": "search",
+  "window": {
+    "title_substring": "Analog Lab",
+    "max_width": 1600
+  },
+  "search": {
+    "pre_click_offset": [55, 130],
+    "search_text": "Search Presets",
+    "results_offset_y": 40,
+    "wait_after_type": 2.0
+  },
+  "verification": {
+    "region_height": 100,
+    "exclude_labels": [
+      "analog lab", "analog lab v",
+      "explore", "home", "store",
+      "types", "instruments", "styles", "banks", "designers",
+      "clear all", "user", "name", "type", "designer",
+      "controls", "keys", "a v", "a y", "preset"
+    ]
+  }
+}

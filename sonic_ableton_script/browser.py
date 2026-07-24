@@ -38,6 +38,56 @@ def list_plugins(browser):
     return result
 
 
+def find_instrument(browser, query):
+    """
+    Search for a stock Ableton instrument by name (case-insensitive substring match).
+    Returns the first matching BrowserItem, or None.
+    """
+    q = query.lower()
+    for child in browser.instruments.children:
+        if child.is_loadable and q in child.name.lower():
+            return child, child.name
+        # Also walk subfolders
+        if child.is_folder:
+            for item, path in _walk(child):
+                if item.is_loadable and q in item.name.lower():
+                    return item, path
+    return None, None
+
+
+def find_sample(browser, query):
+    """
+    Search for a sample file in the browser by name (case-insensitive substring).
+    Searches user_library and user_folders.
+    Returns the first matching BrowserItem, or None.
+    """
+    q = query.lower()
+    # Search user library samples
+    try:
+        samples = None
+        for child in browser.user_library.children:
+            if child.name == "Samples":
+                samples = child
+                break
+        if samples:
+            for item, path in _walk(samples):
+                if item.is_loadable and q in item.name.lower():
+                    return item, path
+    except Exception:
+        pass
+
+    # Search user folders
+    try:
+        for folder in browser.user_folders:
+            for item, path in _walk(folder):
+                if item.is_loadable and q in item.name.lower():
+                    return item, path
+    except Exception:
+        pass
+
+    return None, None
+
+
 def find_plugin(browser, query):
     """
     Search for a plugin by name (case-insensitive substring match).

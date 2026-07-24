@@ -99,28 +99,52 @@ class CategoryBrowsePluginUI(PluginUIAutomator):
                 continue
             if _fuzzy_match(target, current):
                 return True
-            # Detect wrap-around: we've seen the first preset again
-            if first_preset and _fuzzy_match(first_preset, current):
+            # Detect wrap-around: exact match on first preset (strict)
+            if first_preset and current.lower() == first_preset.lower():
                 break
 
+        return False
+
+    def _search_no_category(self, target: str) -> bool:
+        """Cycle through all presets without clicking a category tab."""
+        first_preset = self._read_preset_name()
+        if first_preset and _fuzzy_match(target, first_preset):
+            return True
+
+        max_cycles = 200
+        for _ in range(max_cycles):
+            self._click_next()
+            time.sleep(self._wait)
+            current = self._read_preset_name()
+            if current is None:
+                continue
+            if _fuzzy_match(target, current):
+                return True
+            # Exact match for wrap-around detection
+            if first_preset and current.lower() == first_preset.lower():
+                break
         return False
 
     def load_preset(self, preset_name: str) -> bool:
         """Load a preset by category browsing.
 
         preset_name can be "category:name" (e.g. "pads:abstract departure")
-        or just "name" (tries all categories).
+        or just "name" (cycles through all presets).
         """
         self.find_plugin_window()
 
         # Parse category prefix
-        if ":" in preset_name:
+        if ":" in preset_name and self._categories:
             category, name = preset_name.split(":", 1)
             categories_to_try = [category.strip()]
             name = name.strip()
         else:
-            categories_to_try = self._categories
             name = preset_name
+            categories_to_try = self._categories
+
+        # No categories configured — just cycle arrows
+        if not categories_to_try:
+            return self._search_no_category(name)
 
         for category in categories_to_try:
             if self._search_in_category(category, name):

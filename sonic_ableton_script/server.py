@@ -1,7 +1,7 @@
 import socket
 import json
 import threading
-from .browser import list_instruments, list_plugins, find_plugin, browse_path, inspect_device
+from .browser import list_instruments, list_plugins, find_plugin, find_instrument, find_sample, browse_path, inspect_device
 
 
 class CommandServer:
@@ -58,10 +58,17 @@ class CommandServer:
             "list_instruments": lambda _: self._list_instruments(),
             "list_plugins": lambda _: self._list_plugins(),
             "load_plugin": self._load_plugin,
+            "load_instrument": self._load_instrument,
+            "load_sample": self._load_sample,
             "browse_path": self._browse_path,
             "inspect_device": self._inspect_device,
             "create_midi_track": lambda p: self._create_track(p, is_midi=True),
             "create_audio_track": lambda p: self._create_track(p, is_midi=False),
+            "start_playing": lambda _: self._transport("play"),
+            "stop_playing": lambda _: self._transport("stop"),
+            "start_recording": lambda _: self._transport("record"),
+            "stop_recording": lambda _: self._transport("stop_record"),
+            "get_transport": lambda _: self._get_transport(),
         }
 
         handler = handlers.get(cmd_type)
@@ -131,6 +138,62 @@ class CommandServer:
             return {"status": "error", "message": error}
         return {"status": "success", "result": result}
 
+    def _load_instrument(self, params):
+        query = params.get("query", "")
+        if not query:
+            return {"status": "error", "message": "Missing 'query' parameter"}
+        browser = self._script.application().browser
+        item, path = find_instrument(browser, query)
+        if item is None:
+            return {"status": "error", "message": "No instrument found matching '%s'" % query}
+
+        def do_load():
+            song = self._script.song()
+            song.create_midi_track(-1)
+            browser.load_item(item)
+            tracks = song.tracks
+            track = tracks[-1]
+            return {
+                "instrument": item.name,
+                "path": path,
+                "uri": item.uri,
+                "track_index": list(tracks).index(track),
+                "track_name": track.name,
+            }
+
+        result, error = self._script.schedule(do_load)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
+
+    def _load_sample(self, params):
+        query = params.get("query", "")
+        if not query:
+            return {"status": "error", "message": "Missing 'query' parameter"}
+        browser = self._script.application().browser
+        item, path = find_sample(browser, query)
+        if item is None:
+            return {"status": "error", "message": "No sample found matching '%s'" % query}
+
+        def do_load():
+            song = self._script.song()
+            song.create_midi_track(-1)
+            browser.load_item(item)
+            tracks = song.tracks
+            track = tracks[-1]
+            return {
+                "sample": item.name,
+                "path": path,
+                "uri": item.uri,
+                "track_index": list(tracks).index(track),
+                "track_name": track.name,
+            }
+
+        result, error = self._script.schedule(do_load)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
+
     def _create_track(self, params, is_midi=True):
         def do_create():
             song = self._script.song()
@@ -144,6 +207,45 @@ class CommandServer:
             return {"index": list(tracks).index(track), "name": track.name}
 
         result, error = self._script.schedule(do_create)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
+
+    def _get_transport(self):
+        def do_get():
+            song = self._script.song()
+            return {
+                "is_playing": song.is_playing,
+                "record_mode": song.record_mode,
+                "current_song_time": song.current_song_time,
+                "tempo": song.tempo,
+            }
+
+        result, error = self._script.schedule(do_get)
+        if error:
+            return {"status": "error", "message": error}
+        return {"status": "success", "result": result}
+
+    def _transport(self, action):
+        def do_transport():
+            song = self._script.song()
+            if action == "play":
+                song.start_playing()
+            elif action == "stop":
+                song.stop_playing()
+            elif action == "record":
+                song.record_mode = True
+                if not song.is_playing:
+                    song.start_playing()
+            elif action == "stop_record":
+                song.record_mode = False
+            return {
+                "action": action,
+                "is_playing": song.is_playing,
+                "record_mode": song.record_mode,
+            }
+
+        result, error = self._script.schedule(do_transport)
         if error:
             return {"status": "error", "message": error}
         return {"status": "success", "result": result}

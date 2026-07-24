@@ -1,0 +1,23 @@
+{
+  "plugin_name": "bbc_symphony_orchestra",
+  "display_name": "BBC Symphony Orchestra",
+  "type": "category_browse",
+  "window": {
+    "title_substring": "BBC Symphony Orchestra",
+    "max_width": 1400
+  },
+  "categories": [],
+  "navigation": {
+    "prev_arrow": { "x": 706, "y": 79 },
+    "next_arrow": { "x": 726, "y": 79 },
+    "wait_between_clicks": 1.0
+  },
+  "preset_name_region": { "x": 200, "y": 70, "w": 400, "h": 20 },
+  "verification": {
+    "region_height": 80,
+    "exclude_labels": [
+      "bbc symphony orchestra", "spitfire audio",
+      "spitfire", "bbc", "symphony"
+    ]
+  }
+}

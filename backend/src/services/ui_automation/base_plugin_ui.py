@@ -116,6 +116,20 @@ class PluginUIAutomator(ABC):
                 return bbox
         return None
 
+    def _dismiss_popup(self):
+        """Detect and dismiss popup dialogs by clicking Yes/OK/Accept."""
+        import time
+        results = self.ocr_window()
+        # Look for common popup button text
+        popup_buttons = ["yes", "ok", "accept", "got it", "continue", "close"]
+        for text, bbox in results:
+            if text.lower().strip() in popup_buttons:
+                x, y, w, h = bbox
+                screen.click(x + w // 2, y + h // 2)
+                time.sleep(1.0)
+                return True
+        return False
+
     def click_text(self, target: str, exact: bool = False) -> bool:
         """Find text via OCR and click its center. Returns True if found."""
         bbox = self.find_text_in_window(target, exact=exact)
